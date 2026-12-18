@@ -84,8 +84,8 @@ class PersistenceConfigTest {
                 .startTimeMillis(1000L).endTimeMillis(1010L).build());
         assertThat(logs.persistenceFailureCount()).isZero();
         assertThat(traces.persistenceFailureCount()).isZero();
-        assertThat(Files.exists(ROOT.resolve("logs").resolve("logs.jsonl"))).isTrue();
-        assertThat(Files.exists(ROOT.resolve("traces").resolve("traces.jsonl"))).isTrue();
+        assertThat(Files.exists(ROOT.resolve("logs").resolve("olap").resolve("catalog.dat"))).isTrue();
+        assertThat(Files.exists(ROOT.resolve("traces").resolve("olap").resolve("catalog.dat"))).isTrue();
     }
 
     @Test
@@ -97,7 +97,9 @@ class PersistenceConfigTest {
         assertThat(def.getTsdb().getPartitionMillis()).isEqualTo(3_600_000L);
         assertThat(def.getStorage().getLog().isEnabled()).isTrue();
         assertThat(def.getStorage().getLog().getDir()).isEqualTo("./data/z-observer-logs");
+        assertThat(def.getStorage().getLog().isOlap()).isTrue();
         assertThat(def.getStorage().getTrace().isEnabled()).isTrue();
         assertThat(def.getStorage().getTrace().getDir()).isEqualTo("./data/z-observer-traces");
+        assertThat(def.getStorage().getTrace().isOlap()).isTrue();
     }
 }

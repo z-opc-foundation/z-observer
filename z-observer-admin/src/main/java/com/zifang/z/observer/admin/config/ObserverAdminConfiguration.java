@@ -30,6 +30,7 @@ import com.zifang.z.observer.admin.scrape.ZConfigNamingTargetSource;
 import com.zifang.z.config.client.naming.ZNamingService;
 import com.zifang.z.observer.admin.store.JsonlFilePersistence;
 import com.zifang.z.observer.admin.store.LogStore;
+import com.zifang.z.observer.admin.store.OlapRecordPersistence;
 import com.zifang.z.observer.admin.store.StorePersistence;
 import com.zifang.z.observer.admin.store.TraceStore;
 import com.zifang.z.observer.core.protocol.FrameHeader;
@@ -42,6 +43,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration;
 
 import jakarta.annotation.PreDestroy;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -69,19 +71,35 @@ public class ObserverAdminConfiguration {
 
     @Bean(destroyMethod = "close")
     public LogStore logStore(ObserverAdminProperties props) {
-        StorePersistence<com.zifang.z.observer.core.model.LogEvent> persistence =
-                filePersistence(props.getStorage().getLog().isEnabled(),
-                        props.getStorage().getLog().getDir(), "logs.jsonl",
-                        com.zifang.z.observer.core.model.LogEvent.class, "日志");
+        ObserverAdminProperties.Log cfg = props.getStorage().getLog();
+        StorePersistence<com.zifang.z.observer.core.model.LogEvent> persistence;
+        if (cfg.isEnabled() && cfg.isOlap()) {
+            Path olapDir = (cfg.getDir() == null || cfg.getDir().trim().isEmpty())
+                    ? null : Paths.get(cfg.getDir().trim()).resolve("olap");
+            persistence = OlapRecordPersistence.open(olapDir,
+                    com.zifang.z.observer.core.model.LogEvent.class,
+                    com.zifang.z.observer.core.model.LogEvent::timestampMillis, "日志");
+        } else {
+            persistence = filePersistence(cfg.isEnabled(), cfg.getDir(), "logs.jsonl",
+                    com.zifang.z.observer.core.model.LogEvent.class, "日志");
+        }
         return new LogStore(props.getLogMaxDocs(), props.getLogRetentionMillis(), persistence);
     }
 
     @Bean(destroyMethod = "close")
     public TraceStore traceStore(ObserverAdminProperties props) {
-        StorePersistence<com.zifang.z.observer.core.model.SpanData> persistence =
-                filePersistence(props.getStorage().getTrace().isEnabled(),
-                        props.getStorage().getTrace().getDir(), "traces.jsonl",
-                        com.zifang.z.observer.core.model.SpanData.class, "链路");
+        ObserverAdminProperties.Trace cfg = props.getStorage().getTrace();
+        StorePersistence<com.zifang.z.observer.core.model.SpanData> persistence;
+        if (cfg.isEnabled() && cfg.isOlap()) {
+            Path olapDir = (cfg.getDir() == null || cfg.getDir().trim().isEmpty())
+                    ? null : Paths.get(cfg.getDir().trim()).resolve("olap");
+            persistence = OlapRecordPersistence.open(olapDir,
+                    com.zifang.z.observer.core.model.SpanData.class,
+                    com.zifang.z.observer.core.model.SpanData::startTimeMillis, "链路");
+        } else {
+            persistence = filePersistence(cfg.isEnabled(), cfg.getDir(), "traces.jsonl",
+                    com.zifang.z.observer.core.model.SpanData.class, "链路");
+        }
         return new TraceStore(props.getTraceMaxTraces(), props.getTraceRetentionMillis(), persistence);
     }
 

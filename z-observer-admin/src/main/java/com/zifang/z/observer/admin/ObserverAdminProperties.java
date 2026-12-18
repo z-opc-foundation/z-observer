@@ -160,6 +160,9 @@ public class ObserverAdminProperties {
         /** 日志持久化目录。 */
         private String dir = "./data/z-observer-logs";
 
+        /** 是否使用自研 z-olap 列式库持久化（目录为 dir/olap；关闭则退回 JSONL）。 */
+        private boolean olap = true;
+
         public boolean isEnabled() {
             return enabled;
         }
@@ -174,6 +177,14 @@ public class ObserverAdminProperties {
 
         public void setDir(String dir) {
             this.dir = dir;
+        }
+
+        public boolean isOlap() {
+            return olap;
+        }
+
+        public void setOlap(boolean olap) {
+            this.olap = olap;
         }
     }
 
@@ -186,6 +197,9 @@ public class ObserverAdminProperties {
         /** 链路持久化目录。 */
         private String dir = "./data/z-observer-traces";
 
+        /** 是否使用自研 z-olap 列式库持久化（目录为 dir/olap；关闭则退回 JSONL）。 */
+        private boolean olap = true;
+
         public boolean isEnabled() {
             return enabled;
         }
@@ -200,6 +214,14 @@ public class ObserverAdminProperties {
 
         public void setDir(String dir) {
             this.dir = dir;
+        }
+
+        public boolean isOlap() {
+            return olap;
+        }
+
+        public void setOlap(boolean olap) {
+            this.olap = olap;
         }
     }
 

@@ -26,6 +26,11 @@
             <artifactId>z-tsdb-core</artifactId>
             <version>1.0.0</version>
         </dependency>
+        <dependency>
+            <groupId>io.github.yuku123</groupId>
+            <artifactId>z-olap-core</artifactId>
+            <version>1.0.0</version>
+        </dependency>
 
         <!-- JsonUtil / JsonCursor：去 Jackson 后的报文读写 -->
         <dependency>
