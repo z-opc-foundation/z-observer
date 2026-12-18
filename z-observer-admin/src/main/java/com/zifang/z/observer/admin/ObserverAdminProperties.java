@@ -55,6 +55,154 @@ public class ObserverAdminProperties {
     /** 通知出口配置。 */
     private Notify notify = new Notify();
 
+    /** 自研时序库（z-tsdb）配置。 */
+    private Tsdb tsdb = new Tsdb();
+
+    /** 日志/链路持久化配置。 */
+    private Storage storage = new Storage();
+
+    public Tsdb getTsdb() {
+        return tsdb;
+    }
+
+    public void setTsdb(Tsdb tsdb) {
+        this.tsdb = tsdb;
+    }
+
+    public Storage getStorage() {
+        return storage;
+    }
+
+    public void setStorage(Storage storage) {
+        this.storage = storage;
+    }
+
+    /** z-tsdb 接入配置。 */
+    public static class Tsdb {
+
+        /** 是否启用自研时序库作为指标存储与查询后端。关闭则退回直读 Prometheus。 */
+        private boolean enabled = true;
+
+        /** 持久化目录（enabled 且 in-memory=false 时使用）。 */
+        private String dir = "./data/z-observer-tsdb";
+
+        /** 强制内存模式（不落盘，重启后数据清空）。 */
+        private boolean inMemory = false;
+
+        /** 分区粒度（毫秒）。 */
+        private long partitionMillis = 3_600_000L;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getDir() {
+            return dir;
+        }
+
+        public void setDir(String dir) {
+            this.dir = dir;
+        }
+
+        public boolean isInMemory() {
+            return inMemory;
+        }
+
+        public void setInMemory(boolean inMemory) {
+            this.inMemory = inMemory;
+        }
+
+        public long getPartitionMillis() {
+            return partitionMillis;
+        }
+
+        public void setPartitionMillis(long partitionMillis) {
+            this.partitionMillis = partitionMillis;
+        }
+    }
+
+    /** 日志与链路的磁盘持久化配置。 */
+    public static class Storage {
+
+        /** 日志持久化。 */
+        private Log log = new Log();
+
+        /** 链路持久化。 */
+        private Trace trace = new Trace();
+
+        public Log getLog() {
+            return log;
+        }
+
+        public void setLog(Log log) {
+            this.log = log;
+        }
+
+        public Trace getTrace() {
+            return trace;
+        }
+
+        public void setTrace(Trace trace) {
+            this.trace = trace;
+        }
+    }
+
+    /** 日志持久化配置。 */
+    public static class Log {
+
+        /** 是否启用日志磁盘持久化（启动时回放到内存索引/环形缓冲）。 */
+        private boolean enabled = true;
+
+        /** 日志持久化目录。 */
+        private String dir = "./data/z-observer-logs";
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getDir() {
+            return dir;
+        }
+
+        public void setDir(String dir) {
+            this.dir = dir;
+        }
+    }
+
+    /** 链路持久化配置。 */
+    public static class Trace {
+
+        /** 是否启用链路磁盘持久化（启动时回放到内存缓冲）。 */
+        private boolean enabled = true;
+
+        /** 链路持久化目录。 */
+        private String dir = "./data/z-observer-traces";
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getDir() {
+            return dir;
+        }
+
+        public void setDir(String dir) {
+            this.dir = dir;
+        }
+    }
+
     public Notify getNotify() {
         return notify;
     }

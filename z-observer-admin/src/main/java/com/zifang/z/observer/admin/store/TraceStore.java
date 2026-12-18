@@ -1,6 +1,8 @@
 package com.zifang.z.observer.admin.store;
 
 import com.zifang.z.observer.core.model.SpanData;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,6 +26,8 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class TraceStore {
 
+    private static final Logger LOG = LogManager.getLogger(TraceStore.class);
+
     public static final int DEFAULT_MAX_TRACES = 20_000;
     public static final long DEFAULT_RETENTION_MILLIS = 2 * 60 * 60 * 1000L;
     /** 单条 trace 的 span 上限。超出部分截断并计数，不能让它无界长。 */
@@ -31,8 +35,10 @@ public final class TraceStore {
 
     private final int maxTraces;
     private final long retentionMillis;
+    private final StorePersistence<SpanData> persistence;
     private final AtomicLong evicted = new AtomicLong();
     private final AtomicLong truncated = new AtomicLong();
+    private final AtomicLong persistenceFailures = new AtomicLong();
 
     // 声明在 evicted 之后：removeEldestEntry 是匿名子类的方法，读的是外层字段，
     // 顺序放错的话字段还是 null（虽然实际 put 发生在构造之后，但依赖这一点很脆）。
@@ -57,6 +63,14 @@ public final class TraceStore {
     }
 
     public TraceStore(int maxTraces, long retentionMillis) {
+        this(maxTraces, retentionMillis, null);
+    }
+
+    /**
+     * 带持久化的构造器。启动时把磁盘上的 span 回放进内存缓冲；
+     * 回放不再写盘，重复 span 仍按原规则忽略。
+     */
+    public TraceStore(int maxTraces, long retentionMillis, StorePersistence<SpanData> persistence) {
         if (maxTraces <= 0) {
             throw new IllegalArgumentException("maxTraces 必须为正: " + maxTraces);
         }
@@ -65,12 +79,29 @@ public final class TraceStore {
         }
         this.maxTraces = maxTraces;
         this.retentionMillis = retentionMillis;
+        this.persistence = persistence;
+        if (persistence != null) {
+            try {
+                for (SpanData s : persistence.loadAll()) {
+                    if (s != null) {
+                        appendInternal(s, false);
+                    }
+                }
+            } catch (RuntimeException ex) {
+                persistenceFailures.incrementAndGet();
+                LOG.warn("链路持久化回放失败，以内存模式继续: {}", ex.getMessage());
+            }
+        }
     }
 
     public synchronized void append(SpanData span) {
         if (span == null) {
             throw new IllegalArgumentException("span 不能为 null");
         }
+        appendInternal(span, true);
+    }
+
+    private void appendInternal(SpanData span, boolean persist) {
         List<SpanData> list = byTrace.get(span.traceId());
         if (list == null) {
             list = new ArrayList<SpanData>();
@@ -95,6 +126,14 @@ public final class TraceStore {
             newestSeenMillis = ts;
         }
         evictByAge();
+        if (persist && persistence != null) {
+            try {
+                persistence.append(span);
+            } catch (RuntimeException ex) {
+                persistenceFailures.incrementAndGet();
+                LOG.warn("链路持久化写入失败（内存中仍保留）: {}", ex.getMessage());
+            }
+        }
     }
 
     public synchronized void appendAll(List<SpanData> spans) {
@@ -184,6 +223,27 @@ public final class TraceStore {
     }
 
     /** 按最近活跃排序的 traceId 列表，看板「最近链路」用。 */
+    /** 持久化失败累计次数（含回放失败一次）。 */
+    public long persistenceFailureCount() {
+        return persistenceFailures.get();
+    }
+
+    public boolean hasPersistence() {
+        return persistence != null;
+    }
+
+    /** 关闭持久化资源（内存存储本身不受影响）。 */
+    public synchronized void close() {
+        if (persistence != null) {
+            try {
+                persistence.close();
+            } catch (RuntimeException ex) {
+                persistenceFailures.incrementAndGet();
+                LOG.warn("关闭链路持久化失败: {}", ex.getMessage());
+            }
+        }
+    }
+
     public synchronized List<String> recentTraceIds(int limit) {
         List<String> ids = new ArrayList<String>(byTrace.keySet());
         Collections.reverse(ids);

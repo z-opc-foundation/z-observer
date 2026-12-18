@@ -4,8 +4,11 @@ import com.zifang.z.observer.admin.ObserverAdminProperties;
 import com.zifang.z.observer.admin.collect.CollectorServer;
 import com.zifang.z.observer.admin.collect.FrameDispatcher;
 import com.zifang.z.observer.admin.collect.HeartbeatTracker;
+import com.zifang.z.observer.admin.metric.MetricIngestion;
 import com.zifang.z.observer.admin.metric.MetricQuery;
 import com.zifang.z.observer.admin.metric.PrometheusHttpClient;
+import com.zifang.z.observer.admin.metric.TsdbMetricQuery;
+import com.zifang.z.observer.admin.metric.TsdbMetricStore;
 import com.zifang.z.observer.admin.notify.AlertDispatcher;
 import com.zifang.z.observer.admin.notify.LoggingChannel;
 import com.zifang.z.observer.admin.notify.MessageChannel;
@@ -25,17 +28,21 @@ import com.zifang.z.observer.admin.scrape.TargetRegistry;
 import com.zifang.z.observer.admin.scrape.TargetSource;
 import com.zifang.z.observer.admin.scrape.ZConfigNamingTargetSource;
 import com.zifang.z.config.client.naming.ZNamingService;
+import com.zifang.z.observer.admin.store.JsonlFilePersistence;
 import com.zifang.z.observer.admin.store.LogStore;
+import com.zifang.z.observer.admin.store.StorePersistence;
 import com.zifang.z.observer.admin.store.TraceStore;
 import com.zifang.z.observer.core.protocol.FrameHeader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
 import jakarta.annotation.PreDestroy;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -60,14 +67,64 @@ public class ObserverAdminConfiguration {
     private final List<ScheduledExecutorService> scrapeSchedulers =
             new ArrayList<ScheduledExecutorService>();
 
-    @Bean
+    @Bean(destroyMethod = "close")
     public LogStore logStore(ObserverAdminProperties props) {
-        return new LogStore(props.getLogMaxDocs(), props.getLogRetentionMillis());
+        StorePersistence<com.zifang.z.observer.core.model.LogEvent> persistence =
+                filePersistence(props.getStorage().getLog().isEnabled(),
+                        props.getStorage().getLog().getDir(), "logs.jsonl",
+                        com.zifang.z.observer.core.model.LogEvent.class, "日志");
+        return new LogStore(props.getLogMaxDocs(), props.getLogRetentionMillis(), persistence);
     }
 
-    @Bean
+    @Bean(destroyMethod = "close")
     public TraceStore traceStore(ObserverAdminProperties props) {
-        return new TraceStore(props.getTraceMaxTraces(), props.getTraceRetentionMillis());
+        StorePersistence<com.zifang.z.observer.core.model.SpanData> persistence =
+                filePersistence(props.getStorage().getTrace().isEnabled(),
+                        props.getStorage().getTrace().getDir(), "traces.jsonl",
+                        com.zifang.z.observer.core.model.SpanData.class, "链路");
+        return new TraceStore(props.getTraceMaxTraces(), props.getTraceRetentionMillis(), persistence);
+    }
+
+    /**
+     * 文件持久化；目录不可写/打开失败时回退内存模式（返回 null），
+     * 不阻断收端启动 —— 持久化是增强项，不是启动前置条件。
+     */
+    private static <T> StorePersistence<T> filePersistence(boolean enabled, String dir,
+                                                           String fileName, Class<T> type,
+                                                           String what) {
+        if (!enabled) {
+            LOG.info("{}持久化已关闭，使用纯内存模式", what);
+            return null;
+        }
+        if (dir == null || dir.trim().isEmpty()) {
+            LOG.warn("{}持久化目录为空，回退内存模式", what);
+            return null;
+        }
+        try {
+            return new JsonlFilePersistence<T>(Paths.get(dir.trim()).resolve(fileName), type);
+        } catch (RuntimeException e) {
+            LOG.warn("{}持久化目录不可用，回退内存模式: dir={} 原因={}",
+                    what, dir, e.getMessage());
+            return null;
+        }
+    }
+
+    /** 自研时序库；目录不可写时内部自动回退内存模式。 */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnProperty(prefix = "z.observer.tsdb", name = "enabled",
+            havingValue = "true", matchIfMissing = true)
+    public TsdbMetricStore tsdbMetricStore(ObserverAdminProperties props) {
+        ObserverAdminProperties.Tsdb cfg = props.getTsdb();
+        TsdbMetricStore store = TsdbMetricStore.openConfigured(cfg.getDir(), cfg.isInMemory(),
+                cfg.getPartitionMillis());
+        if (store.isDegraded()) {
+            LOG.warn("时序库降级为内存模式: {}", store.degradationReason());
+        } else {
+            LOG.info("时序库已启动: mode={} dir={}",
+                    store.isInMemory() ? "memory" : "persistent",
+                    store.directory());
+        }
+        return store;
     }
 
     @Bean
@@ -77,8 +134,9 @@ public class ObserverAdminConfiguration {
 
     @Bean
     public FrameDispatcher frameDispatcher(LogStore logStore, TraceStore traceStore,
-                                           HeartbeatTracker heartbeats) {
-        return new FrameDispatcher(logStore, traceStore, heartbeats);
+                                           HeartbeatTracker heartbeats,
+                                           ObjectProvider<TsdbMetricStore> tsdbStore) {
+        return new FrameDispatcher(logStore, traceStore, heartbeats, tsdbStore.getIfAvailable());
     }
 
     /**
@@ -108,8 +166,20 @@ public class ObserverAdminConfiguration {
         return collectorServer;
     }
 
+    /**
+     * 查询面：开启 TSDB 时用自研 z-tsdb（走保留策略与分桶聚合），
+     * 关闭时退回直读 Prometheus（保留 D2 过渡形态与降级能力）。
+     */
     @Bean
-    public MetricQuery metricQuery(ObserverAdminProperties props) {
+    public MetricQuery metricQuery(ObserverAdminProperties props,
+                                   ObjectProvider<TsdbMetricStore> tsdbStore) {
+        TsdbMetricStore store = tsdbStore.getIfAvailable();
+        if (props.getTsdb().isEnabled() && store != null) {
+            LOG.info("指标查询走自研 z-tsdb（{}）",
+                    store.isInMemory() ? "内存模式" : "目录持久化");
+            return new TsdbMetricQuery(store);
+        }
+        LOG.info("指标查询走 Prometheus: {}", props.getPrometheusUrl());
         return new PrometheusHttpClient(props.getPrometheusUrl());
     }
 
@@ -155,7 +225,8 @@ public class ObserverAdminConfiguration {
 
     @Bean
     public ScrapeLoop scrapeLoop(TargetSource source, TargetRegistry registry,
-                                 Scraper scraper, ObserverAdminProperties props)
+                                 Scraper scraper, ObserverAdminProperties props,
+                                 ObjectProvider<TsdbMetricStore> tsdbStore)
             throws InterruptedException {
         ScrapeLoop loop = new ScrapeLoop(source, registry, scraper);
         long interval = props.getScrapeIntervalMillis();
@@ -167,7 +238,12 @@ public class ObserverAdminConfiguration {
                 });
         scrapeScheduler.scheduleWithFixedDelay(() -> {
             try {
-                ScrapeLoop.Round round = loop.run(System.currentTimeMillis());
+                long now = System.currentTimeMillis();
+                ScrapeLoop.Round round = loop.run(now);
+                TsdbMetricStore store = tsdbStore.getIfAvailable();
+                if (store != null) {
+                    MetricIngestion.ingestRound(store, round, registry.live(), now);
+                }
                 if (round.okCount() + round.failCount() > 0) {
                     LOG.debug("采集完成: 成功 {} 失败 {} 新消失 {}",
                             Integer.valueOf(round.okCount()), Integer.valueOf(round.failCount()),

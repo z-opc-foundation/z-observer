@@ -20,6 +20,13 @@
             <artifactId>z-observer-core</artifactId>
         </dependency>
 
+        <!-- 自研嵌入式时序库：指标持久化/内存模式与时序查询后端 -->
+        <dependency>
+            <groupId>io.github.yuku123</groupId>
+            <artifactId>z-tsdb-core</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+
         <!-- JsonUtil / JsonCursor：去 Jackson 后的报文读写 -->
         <dependency>
             <groupId>io.github.yuku123</groupId>
@@ -148,6 +155,10 @@
                         -->
                         <Z_OBSERVER_ADMIN_AUTH_TOKEN>test-only-admin-token</Z_OBSERVER_ADMIN_AUTH_TOKEN>
                         <Z_OBSERVER_COLLECTOR_TOKEN>test-only-collector-token</Z_OBSERVER_COLLECTOR_TOKEN>
+                        <!-- 测试期持久化目录落在 target 下，避免污染仓库与宿主目录 -->
+                        <Z_OBSERVER_TSDB_DIR>${project.build.directory}/test-data/tsdb</Z_OBSERVER_TSDB_DIR>
+                        <Z_OBSERVER_LOG_DIR>${project.build.directory}/test-data/logs</Z_OBSERVER_LOG_DIR>
+                        <Z_OBSERVER_TRACE_DIR>${project.build.directory}/test-data/traces</Z_OBSERVER_TRACE_DIR>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>

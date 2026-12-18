@@ -38,6 +38,22 @@ z:
     scrape-urls: []
     metrics-port: 9100
     scrape-interval-millis: 15000
+    # 自研时序库（z-tsdb）：采集样本与 METRIC_BATCH 帧落库，查询走其聚合/降采样；
+    # 目录不可写时自动回退内存模式。enabled=false 则指标查询退回直读 Prometheus。
+    tsdb:
+      enabled: ${Z_OBSERVER_TSDB_ENABLED:true}
+      dir: ${Z_OBSERVER_TSDB_DIR:./data/z-observer-tsdb}
+      in-memory: ${Z_OBSERVER_TSDB_IN_MEMORY:false}
+      partition-millis: ${Z_OBSERVER_TSDB_PARTITION_MILLIS:3600000}
+    # 日志/链路磁盘持久化（JSONL 追加 + 启动回放重建内存索引/缓冲）；
+    # 持久化目录不可用或写入失败不阻断采集主流程。
+    storage:
+      log:
+        enabled: ${Z_OBSERVER_LOG_STORAGE_ENABLED:true}
+        dir: ${Z_OBSERVER_LOG_DIR:./data/z-observer-logs}
+      trace:
+        enabled: ${Z_OBSERVER_TRACE_STORAGE_ENABLED:true}
+        dir: ${Z_OBSERVER_TRACE_DIR:./data/z-observer-traces}
     # 告警规则（M1 验收：进程挂掉 60 秒内通知到人）。
     # 确认时长 30s + 评估间隔 15s = 最坏 45s 进 FIRING，留出余量仍在 60s 内。
     #
