@@ -56,6 +56,11 @@ export async function verifyAdminToken(token, signal) {
 export const logApi = {
     /** 关键词用空格分隔是「且」关系；中文按 unigram+bigram 建索引，无需分词 */
     search: (params) => http.get('/api/logs', { params }),
+    /** Discover 时间直方图，返回按时间升序的非空桶（start/end/count/byLevel） */
+    histogram: (params) => http.get('/api/logs/histogram', { params }),
+    /** Discover 字段侧栏：命中字段计数与 Top 值 */
+    fields: (params) => http.get('/api/logs/fields', { params }),
+    ingest: (events) => http.post('/api/logs/ingest', events),
     status: () => http.get('/api/logs/status'),
 }
 

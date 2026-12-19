@@ -229,6 +229,160 @@ public final class LogStore {
         return out;
     }
 
+    /** 命中检索条件的全部事件（不分页/不排序，Histogram 与字段统计用）。 */
+    public synchronized List<LogEvent> searchAll(LogQuery query) {
+        Set<Long> candidates = null;
+        if (query.text() != null && !query.text().trim().isEmpty()) {
+            List<String> terms = Analyzer.tokenize(query.text());
+            if (terms.isEmpty()) {
+                return Collections.emptyList();
+            }
+            candidates = new HashSet<Long>(index.search(terms));
+        }
+        List<LogEvent> out = new ArrayList<LogEvent>();
+        for (long id = startDocId; id < nextDocId; id++) {
+            if (candidates != null && !candidates.contains(Long.valueOf(id))) {
+                continue;
+            }
+            LogEvent e = ring[(int) (id % ring.length)];
+            if (e != null && query.matches(e)) {
+                out.add(e);
+            }
+        }
+        return out;
+    }
+
+    /** 时间直方图：按 intervalMillis 分桶，返回按时间升序的非空桶（含各级别计数）。 */
+    public synchronized List<Map<String, Object>> histogram(LogQuery query, long intervalMillis) {
+        if (intervalMillis <= 0) {
+            throw new IllegalArgumentException("interval 必须为正: " + intervalMillis);
+        }
+        List<LogEvent> events = searchAll(query);
+        java.util.TreeMap<Long, long[]> buckets = new java.util.TreeMap<Long, long[]>();
+        List<String> levels = new ArrayList<String>();
+        for (LogEvent e : events) {
+            long ts = e.timestampMillis() > 0 ? e.timestampMillis() : 0L;
+            long start = (ts / intervalMillis) * intervalMillis;
+            // 时间戳为 0 的事件归入首桶（查询 from=0 时仍可见）
+            if (ts == 0 && query.fromMillis() > 0) {
+                start = (query.fromMillis() / intervalMillis) * intervalMillis;
+            }
+            long[] counts = buckets.get(Long.valueOf(start));
+            if (counts == null) {
+                counts = new long[1 + 16];
+                buckets.put(Long.valueOf(start), counts);
+            }
+            counts[0]++;
+            String level = e.level() == null ? "" : e.level().toUpperCase();
+            int idx = levels.indexOf(level);
+            if (idx < 0) {
+                if (levels.size() < 16) {
+                    levels.add(level);
+                    idx = levels.size() - 1;
+                } else {
+                    idx = 16;
+                }
+            }
+            if (idx < 16) {
+                counts[1 + idx]++;
+            }
+        }
+        List<String> includedLevels = new ArrayList<String>();
+        for (int i = 0; i < levels.size() && i < 16; i++) {
+            includedLevels.add(levels.get(i));
+        }
+        List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+        for (Map.Entry<Long, long[]> e : buckets.entrySet()) {
+            long start = e.getKey().longValue();
+            Map<String, Object> bucket = new java.util.LinkedHashMap<String, Object>();
+            bucket.put("start", Long.valueOf(start));
+            bucket.put("end", Long.valueOf(start + intervalMillis));
+            bucket.put("count", Long.valueOf(e.getValue()[0]));
+            Map<String, Object> byLevel = new java.util.LinkedHashMap<String, Object>();
+            for (int i = 0; i < includedLevels.size(); i++) {
+                if (e.getValue()[1 + i] > 0) {
+                    byLevel.put(includedLevels.get(i), Long.valueOf(e.getValue()[1 + i]));
+                }
+            }
+            bucket.put("byLevel", byLevel);
+            out.add(bucket);
+        }
+        return out;
+    }
+
+    /** 字段统计：命中事件里各字段出现次数与 Top 值分布（Discover 侧栏用）。 */
+    public synchronized Map<String, Object> fieldStats(LogQuery query, int maxFields, int maxValues) {
+        int fieldLimit = Math.max(1, Math.min(200, maxFields));
+        int valueLimit = Math.max(1, Math.min(100, maxValues));
+        List<LogEvent> events = searchAll(query);
+        Map<String, Map<String, Long>> fieldValues = new java.util.LinkedHashMap<String, Map<String, Long>>();
+        Map<String, Long> fieldCounts = new java.util.LinkedHashMap<String, Long>();
+        for (LogEvent e : events) {
+            countValue(fieldValues, fieldCounts, "level", e.level());
+            countValue(fieldValues, fieldCounts, "logger", e.logger());
+            countValue(fieldValues, fieldCounts, "thread", e.thread());
+            countValue(fieldValues, fieldCounts, "traceId", e.traceId());
+            for (Map.Entry<String, String> f : e.fields().entrySet()) {
+                if (f.getKey() == null) continue;
+                countValue(fieldValues, fieldCounts, "field." + f.getKey(), f.getValue());
+            }
+        }
+        List<Map.Entry<String, Long>> ordered = new ArrayList<Map.Entry<String, Long>>(
+                fieldCounts.entrySet());
+        Collections.sort(ordered, new Comparator<Map.Entry<String, Long>>() {
+            @Override
+            public int compare(Map.Entry<String, Long> a, Map.Entry<String, Long> b) {
+                return b.getValue().compareTo(a.getValue());
+            }
+        });
+        List<Map<String, Object>> fields = new ArrayList<Map<String, Object>>();
+        for (Map.Entry<String, Long> fe : ordered) {
+            if (fields.size() >= fieldLimit) break;
+            Map<String, Long> values = fieldValues.get(fe.getKey());
+            List<Map.Entry<String, Long>> valList = new ArrayList<Map.Entry<String, Long>>(
+                    values.entrySet());
+            Collections.sort(valList, new Comparator<Map.Entry<String, Long>>() {
+                @Override
+                public int compare(Map.Entry<String, Long> a, Map.Entry<String, Long> b) {
+                    return b.getValue().compareTo(a.getValue());
+                }
+            });
+            List<Map<String, Object>> topValues = new ArrayList<Map<String, Object>>();
+            for (Map.Entry<String, Long> ve : valList) {
+                if (topValues.size() >= valueLimit) break;
+                Map<String, Object> item = new java.util.LinkedHashMap<String, Object>();
+                item.put("value", ve.getKey());
+                item.put("count", ve.getValue());
+                topValues.add(item);
+            }
+            Map<String, Object> field = new java.util.LinkedHashMap<String, Object>();
+            field.put("name", fe.getKey());
+            field.put("count", fe.getValue());
+            field.put("values", topValues);
+            fields.add(field);
+        }
+        Map<String, Object> result = new java.util.LinkedHashMap<String, Object>();
+        result.put("total", Long.valueOf(events.size()));
+        result.put("fields", fields);
+        return result;
+    }
+
+    private static void countValue(Map<String, Map<String, Long>> fieldValues,
+                                   Map<String, Long> fieldCounts, String field, String value) {
+        if (value == null || value.isEmpty()) {
+            return;
+        }
+        Long c = fieldCounts.get(field);
+        fieldCounts.put(field, Long.valueOf(c == null ? 1L : c.longValue() + 1L));
+        Map<String, Long> values = fieldValues.get(field);
+        if (values == null) {
+            values = new java.util.LinkedHashMap<String, Long>();
+            fieldValues.put(field, values);
+        }
+        Long vc = values.get(value);
+        values.put(value, Long.valueOf(vc == null ? 1L : vc.longValue() + 1L));
+    }
+
     public synchronized long evictedCount() {
         return evicted.get();
     }

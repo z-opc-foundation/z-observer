@@ -103,6 +103,13 @@ try {
 日志检索是 ES 式全文倒排，自研实现（D3），中文按 unigram + bigram 建索引，
 无需分词器。链路由后端组树，前端只渲染不重算 —— 避免出现第二份真相。
 
+日志面同时提供 Elasticsearch/Kibana Discover 风格能力：
+- `POST /api/logs/ingest` 接受 HTTP JSON 写入（LogBatch `{events:[...]}`、事件数组或单条事件），
+  供 z-beat 的 HTTP 输出与 z-etl HTTP 汇接入；
+- `GET /api/logs/histogram` 按 `interval` 毫秒返回非空时间桶（含 `count` 与 `byLevel`）；
+- `GET /api/logs/fields` 返回命中日志的字段计数与 Top 值，供 Discover 侧栏点击过滤；
+- 看板日志页集成时间直方图、字段侧栏、明细展开与浏览器本地保存的搜索。
+
 ## 告警
 
 - 规则从 `application.yml` 声明式装配，也可 `POST /api/rules` 运行时注册。
