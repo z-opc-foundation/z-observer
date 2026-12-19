@@ -28,6 +28,14 @@ public final class SecretSource {
     /** 采集口（客户端鉴权）的共享密钥环境变量名。 */
     public static final String COLLECTOR_AUTH_TOKEN_ENV = "Z_OBSERVER_COLLECTOR_TOKEN";
 
+    /** 采集口 TLS 服务端证书库口令环境变量名。 */
+    public static final String COLLECTOR_KEYSTORE_PASSWORD_ENV =
+            "Z_OBSERVER_COLLECTOR_KEYSTORE_PASSWORD";
+
+    /** 采集口 mTLS 客户端信任库口令环境变量名。 */
+    public static final String COLLECTOR_TRUSTSTORE_PASSWORD_ENV =
+            "Z_OBSERVER_COLLECTOR_TRUSTSTORE_PASSWORD";
+
     private SecretSource() {
     }
 

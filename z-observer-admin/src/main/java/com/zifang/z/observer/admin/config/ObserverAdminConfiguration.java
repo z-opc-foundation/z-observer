@@ -2,6 +2,8 @@ package com.zifang.z.observer.admin.config;
 
 import com.zifang.z.observer.admin.ObserverAdminProperties;
 import com.zifang.z.observer.admin.collect.CollectorServer;
+import com.zifang.z.observer.admin.collect.CollectorTlsProperties;
+import com.zifang.z.observer.admin.collect.CollectorTlsSupport;
 import com.zifang.z.observer.admin.collect.FrameDispatcher;
 import com.zifang.z.observer.admin.collect.HeartbeatTracker;
 import com.zifang.z.observer.admin.metric.MetricIngestion;
@@ -58,7 +60,7 @@ import java.util.concurrent.TimeUnit;
 @Configuration
 // 配置类自己声明依赖的 properties：否则单独 @Import 这个类时装配不起来，
 // 「收端能不能起」就得靠整应用启动才发现
-@EnableConfigurationProperties(ObserverAdminProperties.class)
+@EnableConfigurationProperties({ObserverAdminProperties.class, CollectorTlsProperties.class})
 public class ObserverAdminConfiguration {
 
     private static final Logger LOG = LogManager.getLogger(ObserverAdminConfiguration.class);
@@ -163,6 +165,7 @@ public class ObserverAdminConfiguration {
      */
     @Bean(destroyMethod = "stop")
     public CollectorServer collectorServer(ObserverAdminProperties props,
+                                           CollectorTlsProperties tlsProps,
                                            FrameDispatcher dispatcher) throws InterruptedException {
         // 采集口的客户端鉴权：共享密钥只从环境变量 / Secret 取（不进配置类、不进仓）。
         // ⚠ 缺密钥 ⇒ **启动失败**，不是「先不鉴权地跑起来」：
@@ -176,11 +179,14 @@ public class ObserverAdminConfiguration {
                             + " 必须有值（生产从 Secret 注入）。"
                             + "拒绝以「任何主机都能投递帧」的姿态启动");
         }
+        io.netty.handler.ssl.SslContext sslContext = CollectorTlsSupport.build(tlsProps);
         collectorServer = new CollectorServer(props.getCollectorPort(), dispatcher,
-                FrameHeader.MAX_BODY_LENGTH, secret);
+                FrameHeader.MAX_BODY_LENGTH, secret, sslContext);
         int bound = collectorServer.start();
-        LOG.info("z-observer 收端已监听 {}:{}（采集口客户端鉴权已启用）",
-                props.getCollectorPort(), bound);
+        LOG.info("z-observer 收端已监听 {}:{}（采集口客户端鉴权已启用，TLS={}，mTLS={}）",
+                props.getCollectorPort(), bound,
+                sslContext != null ? "enabled" : "disabled",
+                sslContext != null && tlsProps.isClientAuth() ? "required" : "off");
         return collectorServer;
     }
 

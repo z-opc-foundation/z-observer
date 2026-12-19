@@ -338,6 +338,36 @@ LOCAL_SIBLINGS=1 npm run dev     # 3020，代理 /api/ 到收端 8080
 - SDK 侧（`z-observer-starter`）用 `z.observer.transport.auth-token` 配同一个采集口密钥；
   收端开了鉴权而 SDK 没配 ⇒ 连接被断（这是对的）。
 
+### 采集口 TLS / mTLS
+
+采集口可在共享密钥握手之外再加一层传输加密与双向认证（`z.observer.collector.tls.*`）：
+
+```yaml
+z.observer:
+  collector:
+    tls:
+      enabled: true
+      keystore: /etc/z-observer/tls/server.p12   # PKCS12，含服务端私钥与证书链
+      keystore-type: PKCS12
+      client-auth: true                          # 开启 mTLS
+      truststore: /etc/z-observer/tls/clients.p12 # 信任的客户端 CA/证书
+      truststore-type: PKCS12
+```
+
+| 配置 | 默认 | 说明 |
+|---|---|---|
+| `z.observer.collector.tls.enabled` | `false` | 开启后采集口只接受 TLS 连接（明文客户端握手中断） |
+| `z.observer.collector.tls.keystore` | 空（开启时必填） | 服务端证书库路径 |
+| `z.observer.collector.tls.keystore-type` | `PKCS12` | 证书库类型（PKCS12/JKS） |
+| `z.observer.collector.tls.client-auth` | `false` | 开启 mTLS：客户端必须出示受信证书 |
+| `z.observer.collector.tls.truststore` | 空（mTLS 必填） | 客户端证书信任库路径 |
+| `z.observer.collector.tls.truststore-type` | `PKCS12` | 信任库类型 |
+
+- 证书库口令**不进配置**：分别由环境变量 `Z_OBSERVER_COLLECTOR_KEYSTORE_PASSWORD`
+  与 `Z_OBSERVER_COLLECTOR_TRUSTSTORE_PASSWORD` 注入（支持同名 JVM 系统属性）。
+- TLS 处理链挂在 Netty pipeline 最前（先解密再分帧/鉴权），mTLS 校验失败在握手阶段断开。
+- z-beat 输出侧配置 `outputs[].tls` 与之对接（见 z-beat README）。
+
 ## 当前阶段
 
 M1（指标 + 告警最小闭环）已闭环。M2（日志前端收口进 z-opc）/ M3（traceparent

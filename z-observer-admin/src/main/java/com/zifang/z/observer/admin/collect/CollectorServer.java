@@ -10,6 +10,8 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
+import io.netty.handler.ssl.SslContext;
+import io.netty.handler.ssl.SslHandler;
 import io.netty.util.concurrent.DefaultThreadFactory;
 
 import java.net.InetSocketAddress;
@@ -43,6 +45,9 @@ public final class CollectorServer {
      */
     private final byte[] authSecret;
 
+    /** 非 null 时采集口只接受 TLS 连接（可选 mTLS）。 */
+    private final SslContext sslContext;
+
     private EventLoopGroup boss;
     private EventLoopGroup worker;
     private Channel serverChannel;
@@ -57,6 +62,14 @@ public final class CollectorServer {
      */
     public CollectorServer(int port, FrameDispatcher dispatcher, int maxFrameBytes,
                            byte[] authSecret) {
+        this(port, dispatcher, maxFrameBytes, authSecret, null);
+    }
+
+    /**
+     * @param sslContext TLS 上下文；null = 明文采集口（仅限内网/本地）。
+     */
+    public CollectorServer(int port, FrameDispatcher dispatcher, int maxFrameBytes,
+                           byte[] authSecret, SslContext sslContext) {
         // 0 是合法的：交给系统分配一个空闲端口。禁掉它会让「本地起一个收端试一下」
         // 和测试都得先去抢一个确定空闲的端口号，那才是更容易出错的做法。
         if (port < 0 || port > 65535) {
@@ -69,11 +82,17 @@ public final class CollectorServer {
         this.dispatcher = dispatcher;
         this.maxFrameBytes = maxFrameBytes;
         this.authSecret = authSecret == null ? null : authSecret.clone();
+        this.sslContext = sslContext;
     }
 
     /** 采集口是否启用了客户端鉴权。 */
     public boolean isAuthEnabled() {
         return authSecret != null;
+    }
+
+    /** 采集口是否启用了 TLS。 */
+    public boolean isTlsEnabled() {
+        return sslContext != null;
     }
 
     /** 绑定并开始服务，返回实际绑定的端口（port 传 0 时由系统分配，测试用得上）。 */
@@ -91,6 +110,10 @@ public final class CollectorServer {
                 .childHandler(new ChannelInitializer<SocketChannel>() {
                     @Override
                     protected void initChannel(SocketChannel ch) {
+                        // TLS 必须挂在最前：先解密字节流，后面的解码/鉴权才看得到帧。
+                        if (sslContext != null) {
+                            ch.pipeline().addLast(new SslHandler(sslContext.newEngine(ch.alloc())));
+                        }
                         ch.pipeline().addLast(new FrameDecoder(maxFrameBytes));
                         // 客户端鉴权闸门在**解码之后、分派之前**：
                         // 它要读帧类型和 body 才能验 HMAC，所以必须看得懂帧。
