@@ -368,6 +368,23 @@ z.observer:
 - TLS 处理链挂在 Netty pipeline 最前（先解密再分帧/鉴权），mTLS 校验失败在握手阶段断开。
 - z-beat 输出侧配置 `outputs[].tls` 与之对接（见 z-beat README）。
 
+### RBAC 多角色与写入配额
+
+管理面支持多令牌、多角色（`Z_OBSERVER_ADMIN_*` 只注入密钥，角色策略在配置里）：
+
+| 角色 | 令牌环境变量 | 默认权限 |
+|---|---|---|
+| `admin` | `Z_OBSERVER_ADMIN_AUTH_TOKEN`（单令牌，必填） | 全部接口 |
+| `viewer` | `Z_OBSERVER_ADMIN_VIEWER_TOKENS`（逗号/换行分隔，可选） | `GET/HEAD/OPTIONS /api/**` |
+| `ingest` | `Z_OBSERVER_ADMIN_INGEST_TOKENS`（逗号/换行分隔，可选） | 仅 `POST /api/logs/ingest` |
+
+- 角色权限可用 `z.observer.admin.auth.role-rules` 覆盖/扩展（`角色 -> ["METHOD /path/**", "*"]`）。
+- 缺失或未知令牌返 `401`；令牌有效但角色无权返 `403`（响应不回显令牌），
+  审计日志 actor 记为对应角色名（`admin`/`viewer`/`ingest`/自定义角色）。
+- HTTP 日志写入配额（`z.observer.quota.*`，0 表示不限制）：
+  - `max-batch-events`（默认 `10000`）：单批超限返 `413`；
+  - `max-events-per-minute`（默认 `60000`）：每分钟固定窗口超限返 `429` 并带 `Retry-After`。
+
 ## 当前阶段
 
 M1（指标 + 告警最小闭环）已闭环。M2（日志前端收口进 z-opc）/ M3（traceparent

@@ -28,9 +28,16 @@ import java.util.Map;
 public class LogIngestController {
 
     private final LogStore logStore;
+    private final IngestQuota quota;
 
     public LogIngestController(LogStore logStore) {
+        this(logStore, IngestQuota.unlimited());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public LogIngestController(LogStore logStore, IngestQuota quota) {
         this.logStore = logStore;
+        this.quota = quota == null ? IngestQuota.unlimited() : quota;
     }
 
     @PostMapping("/ingest")
@@ -59,6 +66,7 @@ public class LogIngestController {
         } else {
             throw new IllegalArgumentException("请求体必须是 JSON 对象或数组");
         }
+        quota.acquire(events.size());
         logStore.appendAll(events);
         Map<String, Object> result = new LinkedHashMap<String, Object>();
         result.put("accepted", events.size());

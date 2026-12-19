@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 管理面入站鉴权的装配。
@@ -82,8 +83,34 @@ public class AdminAuthConfiguration {
                             + "z.observer.admin.auth.enabled=false");
         }
         // ⚠ 日志里只出现「开了」和「免鉴权路径」，**不出现密钥本身**。
-        LOG.info("管理面入站鉴权已启用（bearer），免鉴权路径：{}", excluded);
-        return registration(new AdminAuthFilter(token, excluded, auditLog));
+        List<AdminAuthFilter.Credential> credentials = new ArrayList<AdminAuthFilter.Credential>();
+        credentials.add(new AdminAuthFilter.Credential("admin", token));
+        Map<String, Integer> counts = new java.util.LinkedHashMap<String, Integer>();
+        counts.put("admin", 1);
+        List<String> viewerTokens = SecretSource.listFromEnv(SecretSource.ADMIN_VIEWER_TOKENS_ENV);
+        List<String> ingestTokens = SecretSource.listFromEnv(SecretSource.ADMIN_INGEST_TOKENS_ENV);
+        addRoleTokens(credentials, "viewer", viewerTokens, token);
+        addRoleTokens(credentials, "ingest", ingestTokens, token);
+        if (!viewerTokens.isEmpty()) {
+            counts.put("viewer", viewerTokens.size());
+        }
+        if (!ingestTokens.isEmpty()) {
+            counts.put("ingest", ingestTokens.size());
+        }
+        // ⚠ 日志里只出现角色与令牌个数，**不出现密钥本身**。
+        LOG.info("管理面入站鉴权已启用（bearer + RBAC 角色={}），免鉴权路径：{}", counts, excluded);
+        return registration(new AdminAuthFilter(credentials, excluded, auditLog,
+                props.getRoleRules()));
+    }
+
+    private static void addRoleTokens(List<AdminAuthFilter.Credential> out, String role,
+                                     List<String> tokens, String adminToken) {
+        for (String t : tokens) {
+            if (t.equals(adminToken)) {
+                throw new IllegalStateException("角色 " + role + " 的令牌与管理面主令牌重复");
+            }
+            out.add(new AdminAuthFilter.Credential(role, t));
+        }
     }
 
     private FilterRegistrationBean<AdminAuthFilter> registration(AdminAuthFilter filter) {

@@ -22,8 +22,28 @@ z:
         # 免鉴权的路径前缀。默认只有内部健康端点（k8s 探针打它，探针不带 token）。
         # ⚠ 别把业务查询面加进来 —— 免鉴权端点就是公开面。
         excluded-paths: []
+    # 管理面 RBAC：内置角色 admin/viewer/ingest；额外令牌从环境变量注入：
+    #   Z_OBSERVER_ADMIN_VIEWER_TOKENS（只读 /api/**）
+    #   Z_OBSERVER_ADMIN_INGEST_TOKENS（只允许 POST /api/logs/ingest）
+    # role-rules 可按"角色 -> 规则列表"覆盖/扩展，例如:
+    #   role-rules:
+    #     ops: ["GET /api/**", "POST /api/silences"]
     # 收端监听端口（SDK 按这个地址上报）
     collector-port: 14300
+    # 采集口 TLS/mTLS 配置；口令只从环境变量注入
+    #   Z_OBSERVER_COLLECTOR_KEYSTORE_PASSWORD / Z_OBSERVER_COLLECTOR_TRUSTSTORE_PASSWORD
+    collector:
+      tls:
+        enabled: ${Z_OBSERVER_COLLECTOR_TLS_ENABLED:false}
+        keystore: ${Z_OBSERVER_COLLECTOR_TLS_KEYSTORE:}
+        keystore-type: PKCS12
+        client-auth: ${Z_OBSERVER_COLLECTOR_TLS_CLIENT_AUTH:false}
+        truststore: ${Z_OBSERVER_COLLECTOR_TLS_TRUSTSTORE:}
+        truststore-type: PKCS12
+    # HTTP 日志写入配额（0 = 不限制）
+    quota:
+      max-events-per-minute: ${Z_OBSERVER_QUOTA_MAX_EVENTS_PER_MINUTE:60000}
+      max-batch-events: ${Z_OBSERVER_QUOTA_MAX_BATCH_EVENTS:10000}
     # D2 过渡方案 B：M1 不自建时序存储，直读 z-env 已有 Prometheus 本体
     prometheus-url: ${Z_OBSERVER_PROMETHEUS_URL:http://127.0.0.1:9090}
     evaluate-interval-millis: 15000

@@ -28,6 +28,12 @@ public final class SecretSource {
     /** 采集口（客户端鉴权）的共享密钥环境变量名。 */
     public static final String COLLECTOR_AUTH_TOKEN_ENV = "Z_OBSERVER_COLLECTOR_TOKEN";
 
+    /** 管理面只读角色令牌列表（逗号/换行分隔）。 */
+    public static final String ADMIN_VIEWER_TOKENS_ENV = "Z_OBSERVER_ADMIN_VIEWER_TOKENS";
+
+    /** 日志写入角色令牌列表（逗号/换行分隔，只允许 POST /api/logs/ingest）。 */
+    public static final String ADMIN_INGEST_TOKENS_ENV = "Z_OBSERVER_ADMIN_INGEST_TOKENS";
+
     /** 采集口 TLS 服务端证书库口令环境变量名。 */
     public static final String COLLECTOR_KEYSTORE_PASSWORD_ENV =
             "Z_OBSERVER_COLLECTOR_KEYSTORE_PASSWORD";
@@ -65,6 +71,22 @@ public final class SecretSource {
         }
         v = v.trim();
         return v.isEmpty() ? null : v;
+    }
+
+    /** 读取逗号/换行分隔的令牌列表；未配置返回空列表。 */
+    public static java.util.List<String> listFromEnv(String envName) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        String v = fromEnv(envName);
+        if (v == null) {
+            return out;
+        }
+        for (String part : v.split("[,]|\\r?\\n")) {
+            String t = part.trim();
+            if (!t.isEmpty()) {
+                out.add(t);
+            }
+        }
+        return out;
     }
 
     /** 从环境变量取密钥的字节形式（UTF-8）。 */

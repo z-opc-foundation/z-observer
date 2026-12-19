@@ -29,6 +29,18 @@ public class ApiExceptionHandler {
         return body(HttpStatus.BAD_GATEWAY, "指标源不可达: " + e.getMessage());
     }
 
+    @ExceptionHandler(QuotaExceededException.class)
+    public ResponseEntity<Map<String, Object>> quota(QuotaExceededException e) {
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("status", Integer.valueOf(e.status().value()));
+        m.put("error", e.getMessage());
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(e.status());
+        if (e.retryAfterSeconds() > 0) {
+            builder.header("Retry-After", String.valueOf(e.retryAfterSeconds()));
+        }
+        return builder.body(m);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> badRequest(IllegalArgumentException e) {
         return body(HttpStatus.BAD_REQUEST, e.getMessage());

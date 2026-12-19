@@ -3,7 +3,9 @@ package com.zifang.z.observer.admin.web;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 管理面入站鉴权配置（{@code z.observer.admin.auth.*}）。
@@ -29,6 +31,12 @@ public class AdminAuthProperties {
      */
     private List<String> excludedPaths = new ArrayList<String>();
 
+    /**
+     * 角色权限策略覆盖（role -> 规则列表）。规则格式：{@code "METHOD /path/**"} 或 {@code "*"}。
+     * 未配置的角色使用内置默认：admin 全部；viewer 只读 /api/**；ingest 只写 /api/logs/ingest。
+     */
+    private Map<String, List<String>> roleRules = new LinkedHashMap<String, List<String>>();
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -43,5 +51,13 @@ public class AdminAuthProperties {
 
     public void setExcludedPaths(List<String> excludedPaths) {
         this.excludedPaths = excludedPaths == null ? new ArrayList<String>() : excludedPaths;
+    }
+
+    public Map<String, List<String>> getRoleRules() {
+        return roleRules;
+    }
+
+    public void setRoleRules(Map<String, List<String>> roleRules) {
+        this.roleRules = roleRules == null ? new LinkedHashMap<String, List<String>>() : roleRules;
     }
 }
