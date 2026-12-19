@@ -1,5 +1,6 @@
 package com.zifang.z.observer.admin.collect;
 
+import com.zifang.util.core.lang.primitive.Bytes;
 import com.zifang.z.observer.core.protocol.CollectorAuth;
 import com.zifang.z.observer.core.protocol.FrameHeader;
 import com.zifang.z.observer.core.protocol.FrameType;
@@ -11,6 +12,7 @@ import io.netty.util.AttributeKey;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 采集连接的**客户端鉴权闸门**。
@@ -135,11 +137,7 @@ final class ClientAuthHandler extends ChannelInboundHandlerAdapter {
     }
 
     private static String toHex(byte[] data) {
-        StringBuilder sb = new StringBuilder(data.length * 2);
-        for (byte b : data) {
-            sb.append(Character.forDigit((b >> 4) & 0xF, 16));
-            sb.append(Character.forDigit(b & 0xF, 16));
-        }
-        return sb.toString();
+        Objects.requireNonNull(data, "data");
+        return Bytes.toHex(data);
     }
 }
