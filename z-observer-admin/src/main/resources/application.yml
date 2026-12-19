@@ -40,6 +40,9 @@ z:
         client-auth: ${Z_OBSERVER_COLLECTOR_TLS_CLIENT_AUTH:false}
         truststore: ${Z_OBSERVER_COLLECTOR_TLS_TRUSTSTORE:}
         truststore-type: PKCS12
+    # 保存的看板（Dashboards）持久化目录
+    dashboards:
+      dir: ${Z_OBSERVER_DASHBOARDS_DIR:./data/z-observer-dashboards}
     # HTTP 日志写入配额（0 = 不限制）
     quota:
       max-events-per-minute: ${Z_OBSERVER_QUOTA_MAX_EVENTS_PER_MINUTE:60000}

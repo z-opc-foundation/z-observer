@@ -112,6 +112,18 @@ try {
 - `GET /api/audit` 查看管理面最近审计：所有非 GET/HEAD/OPTIONS 请求（含写操作结果）与鉴权失败，
   只记录时间、方法、路径、操作人角色（admin/anonymous）与状态码，不记录请求头/查询串/请求体。
 
+### Kibana 式 Dashboards 与 Dev Tools
+
+- **Dashboards（看板）**：`/z-observer/dashboards` 页面可组合指标（PromQL 区间曲线）与日志面板
+  （时间直方图 / 计数），支持自动刷新、标题编辑与多面板保存；看板通过
+  `GET/POST /api/dashboards`、`GET/PUT/DELETE /api/dashboards/{id}` 服务端持久化
+  （默认目录 `z.observer.dashboards.dir` / `Z_OBSERVER_DASHBOARDS_DIR`，原子写入），
+  团队共享；只读角色可查看/加载，写操作需 admin 权限。
+- **Dev Tools（控制台）**：`/z-observer/devtools` 页面可直接向本站 `/api/*` 发送
+  GET/POST/PUT/DELETE 请求（自动携带当前连接的管理令牌），展示原始状态码、耗时与响应体，
+  内置日志检索/写入/指标查询模板与历史记录；路径校验只允许本站 `/api` 相对路径，
+  拒绝完整 URL/协议相对路径，避免令牌被发往外部地址。
+
 ## 告警
 
 - 规则从 `application.yml` 声明式装配，也可 `POST /api/rules` 运行时注册。

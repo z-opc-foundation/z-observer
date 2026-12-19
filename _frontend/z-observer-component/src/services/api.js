@@ -12,6 +12,9 @@ import { readAdminToken } from './adminCredentials.js'
 
 const http = axios.create({ timeout: 15000, auth: null })
 
+// Dev Tools 控制台专用实例：保留原始 HTTP 状态码/响应头，便于展示 4xx/5xx 原文。
+const rawHttp = axios.create({ timeout: 15000, auth: null, validateStatus: () => true })
+
 http.interceptors.request.use(config => {
     // Do not inherit a host's global axios Authorization default. Only this
     // instance's private probe may supply a candidate instead of the saved token.
@@ -20,6 +23,14 @@ http.interceptors.request.use(config => {
         if (token) config.headers.set('Authorization', `Bearer ${token}`)
         else config.headers.delete('Authorization')
     }
+    return config
+})
+
+rawHttp.interceptors.request.use(config => {
+    // 同样不继承宿主 axios 全局 Authorization；只使用本组件保存的管理令牌。
+    const token = readAdminToken()
+    if (token) config.headers.set('Authorization', `Bearer ${token}`)
+    else config.headers.delete('Authorization')
     return config
 })
 
@@ -80,4 +91,53 @@ export const metricApi = {
     instant: (promql, time) => http.get('/api/metrics/query', { params: { promql, time } }),
     range: (promql, from, to, step) =>
         http.get('/api/metrics/query-range', { params: { promql, from, to, step } }),
+}
+
+export const dashboardsApi = {
+    list: () => http.get('/api/dashboards'),
+    get: (id) => http.get(`/api/dashboards/${encodeURIComponent(id)}`),
+    save: (dashboard) => dashboard.id
+        ? http.put(`/api/dashboards/${encodeURIComponent(dashboard.id)}`, dashboard)
+        : http.post('/api/dashboards', dashboard),
+    remove: (id) => http.delete(`/api/dashboards/${encodeURIComponent(id)}`),
+}
+
+/**
+ * 校验 Dev Tools 请求路径：只允许本站 /api 下的相对路径，
+ * 防止把带 Bearer 令牌的请求发到外部地址或协议相对 URL（//host）。
+ */
+export function validateConsolePath(rawPath) {
+    const path = String(rawPath || '').trim()
+    if (!path) throw new Error('请求路径不能为空')
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(path) || path.startsWith('//')) {
+        throw new Error('只允许请求本站 /api/ 路径，不能填写完整 URL')
+    }
+    if (!path.startsWith('/api/') && path !== '/api') {
+        throw new Error('只允许请求本站 /api/ 路径')
+    }
+    if (path.includes('..') || path.includes('\\')) {
+        throw new Error('请求路径不允许包含 .. 或反斜杠')
+    }
+    return path
+}
+
+/** 执行一条原始管理面 API 请求（Dev Tools 用），返回状态码/耗时/响应体。 */
+export async function sendConsoleRequest({ method = 'GET', path, body }) {
+    const safePath = validateConsolePath(path)
+    const verb = String(method || 'GET').toUpperCase()
+    const start = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    const response = await rawHttp.request({
+        method: verb,
+        url: safePath,
+        data: body,
+        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    })
+    const end = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    return {
+        status: response.status,
+        statusText: response.statusText,
+        durationMs: Math.round(end - start),
+        contentType: response.headers?.['content-type'] || '',
+        data: response.data,
+    }
 }

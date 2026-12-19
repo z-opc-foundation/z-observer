@@ -31,6 +31,7 @@ import com.zifang.z.observer.admin.scrape.TargetSource;
 import com.zifang.z.observer.admin.scrape.ZConfigNamingTargetSource;
 import com.zifang.z.config.client.naming.ZNamingService;
 import com.zifang.z.observer.admin.store.JsonlFilePersistence;
+import com.zifang.z.observer.admin.web.DashboardStore;
 import com.zifang.z.observer.admin.store.LogStore;
 import com.zifang.z.observer.admin.store.OlapRecordPersistence;
 import com.zifang.z.observer.admin.store.StorePersistence;
@@ -39,6 +40,7 @@ import com.zifang.z.observer.core.protocol.FrameHeader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -145,6 +147,12 @@ public class ObserverAdminConfiguration {
                     store.directory());
         }
         return store;
+    }
+
+    @Bean
+    public DashboardStore dashboardStore(
+            @Value("${z.observer.dashboards.dir:./data/z-observer-dashboards}") String dir) {
+        return new DashboardStore(Paths.get(dir));
     }
 
     @Bean
