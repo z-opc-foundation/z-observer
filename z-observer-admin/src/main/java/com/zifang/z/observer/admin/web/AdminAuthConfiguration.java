@@ -51,7 +51,13 @@ public class AdminAuthConfiguration {
     private static final int AUTH_FILTER_ORDER = 10;
 
     @Bean
-    public FilterRegistrationBean<AdminAuthFilter> adminAuthFilter(AdminAuthProperties props) {
+    public AuditLog auditLog() {
+        return new AuditLog();
+    }
+
+    @Bean
+    public FilterRegistrationBean<AdminAuthFilter> adminAuthFilter(AdminAuthProperties props,
+                                                                   AuditLog auditLog) {
         List<String> excluded = new ArrayList<String>();
         excluded.add(INTERNAL_HEALTH_PATH);
         excluded.add(ACTUATOR_HEALTH_PATH);
@@ -63,7 +69,7 @@ public class AdminAuthConfiguration {
             // 显式关掉：这是调试用的口子，必须**吵**——不然它会安静地留在生产里。
             LOG.warn("管理面入站鉴权已被显式关闭（z.observer.admin.auth.enabled=false）"
                     + " —— 任何能连上本端口的主机都能读写告警规则/静默/抑制");
-            return registration(new AdminAuthFilter("disabled", excluded));
+            return registration(new AdminAuthFilter("disabled", excluded, auditLog));
         }
 
         String token = SecretSource.fromEnv(SecretSource.ADMIN_AUTH_TOKEN_ENV);
@@ -77,7 +83,7 @@ public class AdminAuthConfiguration {
         }
         // ⚠ 日志里只出现「开了」和「免鉴权路径」，**不出现密钥本身**。
         LOG.info("管理面入站鉴权已启用（bearer），免鉴权路径：{}", excluded);
-        return registration(new AdminAuthFilter(token, excluded));
+        return registration(new AdminAuthFilter(token, excluded, auditLog));
     }
 
     private FilterRegistrationBean<AdminAuthFilter> registration(AdminAuthFilter filter) {

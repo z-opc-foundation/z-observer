@@ -109,6 +109,8 @@ try {
 - `GET /api/logs/histogram` 按 `interval` 毫秒返回非空时间桶（含 `count` 与 `byLevel`）；
 - `GET /api/logs/fields` 返回命中日志的字段计数与 Top 值，供 Discover 侧栏点击过滤；
 - 看板日志页集成时间直方图、字段侧栏、明细展开与浏览器本地保存的搜索。
+- `GET /api/audit` 查看管理面最近审计：所有非 GET/HEAD/OPTIONS 请求（含写操作结果）与鉴权失败，
+  只记录时间、方法、路径、操作人角色（admin/anonymous）与状态码，不记录请求头/查询串/请求体。
 
 ## 告警
 

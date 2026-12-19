@@ -42,15 +42,22 @@ public class AdminAuthFilter extends OncePerRequestFilter {
 
     private final List<String> excludedPaths;
 
+    private final AuditLog auditLog;
+
     /**
      * @param token         期望的 bearer 令牌（明文，**只留在内存里**）。
      * @param excludedPaths 免鉴权的路径前缀。
      */
     public AdminAuthFilter(String token, List<String> excludedPaths) {
+        this(token, excludedPaths, null);
+    }
+
+    public AdminAuthFilter(String token, List<String> excludedPaths, AuditLog auditLog) {
         if (token == null || token.trim().isEmpty()) {
             throw new IllegalArgumentException("令牌必填");
         }
         this.token = token.trim().getBytes(StandardCharsets.UTF_8);
+        this.auditLog = auditLog;
         this.excludedPaths = new ArrayList<String>();
         if (excludedPaths != null) {
             for (String p : excludedPaths) {
@@ -72,10 +79,30 @@ public class AdminAuthFilter extends OncePerRequestFilter {
         String presented = bearerOf(request.getHeader("Authorization"));
         if (presented != null && MessageDigest.isEqual(
                 token, presented.getBytes(StandardCharsets.UTF_8))) {
-            chain.doFilter(request, response);
+            try {
+                chain.doFilter(request, response);
+            } catch (IOException | ServletException | RuntimeException e) {
+                record(request, "admin", 500);
+                throw e;
+            }
+            record(request, "admin", response.getStatus());
             return;
         }
         unauthorized(request, response);
+        record(request, "anonymous", HttpServletResponse.SC_UNAUTHORIZED);
+    }
+
+    private void record(HttpServletRequest request, String actor, int status) {
+        if (auditLog == null) {
+            return;
+        }
+        String method = request.getMethod();
+        boolean mutating = !"GET".equalsIgnoreCase(method) && !"HEAD".equalsIgnoreCase(method)
+                && !"OPTIONS".equalsIgnoreCase(method);
+        if (!mutating && status < 400) {
+            return;
+        }
+        auditLog.record(method, request.getRequestURI(), actor, status);
     }
 
     private boolean isExcluded(String path) {
