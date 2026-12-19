@@ -5,6 +5,7 @@ import com.zifang.z.observer.core.model.LogEvent;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.zifang.util.core.lang.StringUtil;
 
 /** 一次日志检索的条件。 */
 public final class LogQuery {
@@ -95,7 +96,7 @@ public final class LogQuery {
     }
 
     private static String nullToEmpty(String s) {
-        return s == null ? "" : s;
+        return StringUtil.nullToEmpty(s);
     }
 
     public static final class Builder {
