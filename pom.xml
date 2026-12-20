@@ -87,17 +87,17 @@
             <dependency>
                 <groupId>io.github.yuku123</groupId>
                 <artifactId>z-util-core</artifactId>
-                <version>1.2.15</version>
+                <version>1.2.19</version>
             </dependency>
             <dependency>
                 <groupId>io.github.yuku123</groupId>
                 <artifactId>z-util-parser-json</artifactId>
-                <version>1.2.15</version>
+                <version>1.2.19</version>
             </dependency>
             <dependency>
                 <groupId>io.github.yuku123</groupId>
                 <artifactId>z-util-dsl-kernel</artifactId>
-                <version>1.2.15</version>
+                <version>1.2.19</version>
             </dependency>
             <!-- z-util-monitor 钉 1.2.13（不必与上面 1.2.2 对齐）：只取两块 ——
                  sampling/jvm+os 采集器（JvmHostMetrics 往 MetricRegistry 灌
