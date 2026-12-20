@@ -1,5 +1,6 @@
 package com.zifang.z.observer.admin.collect;
 
+import com.zifang.util.core.lang.StringUtil;
 import com.zifang.z.observer.admin.security.SecretSource;
 import io.netty.handler.ssl.ClientAuth;
 import io.netty.handler.ssl.SslContext;
@@ -23,7 +24,7 @@ public final class CollectorTlsSupport {
         if (props == null || !props.isEnabled()) {
             return null;
         }
-        String keystorePath = trim(props.getKeystore());
+        String keystorePath = StringUtil.trimToEmpty(props.getKeystore());
         if (keystorePath.isEmpty()) {
             throw new IllegalStateException(
                     "采集口 TLS 已启用但 z.observer.collector.tls.keystore 为空");
@@ -42,7 +43,7 @@ public final class CollectorTlsSupport {
 
             SslContextBuilder builder = SslContextBuilder.forServer(kmf);
             if (props.isClientAuth()) {
-                String truststorePath = trim(props.getTruststore());
+                String truststorePath = StringUtil.trimToEmpty(props.getTruststore());
                 if (truststorePath.isEmpty()) {
                     throw new IllegalStateException(
                             "采集口 mTLS 已启用但 z.observer.collector.tls.truststore 为空");
@@ -74,7 +75,7 @@ public final class CollectorTlsSupport {
         if (!Files.isReadable(p)) {
             throw new IllegalStateException("证书库不可读: " + path);
         }
-        String storeType = trim(type).isEmpty() ? "PKCS12" : trim(type);
+        String storeType = StringUtil.trimToEmpty(type).isEmpty() ? "PKCS12" : StringUtil.trimToEmpty(type);
         KeyStore store = KeyStore.getInstance(storeType);
         try (InputStream in = Files.newInputStream(p)) {
             store.load(in, password);
@@ -85,9 +86,5 @@ public final class CollectorTlsSupport {
     private static char[] password(String envName) {
         String v = SecretSource.fromEnv(envName);
         return v == null ? null : v.toCharArray();
-    }
-
-    private static String trim(String s) {
-        return s == null ? "" : s.trim();
     }
 }

@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import com.zifang.util.core.lang.StringUtil;
+import com.zifang.util.core.lang.Strings;
 
 /** 一次日志检索的条件。 */
 public final class LogQuery {
@@ -125,17 +126,17 @@ public final class LogQuery {
         }
 
         public Builder level(String v) {
-            this.level = emptyToNull(v);
+            this.level = Strings.emptyToNull(v);
             return this;
         }
 
         public Builder logger(String v) {
-            this.logger = emptyToNull(v);
+            this.logger = Strings.emptyToNull(v);
             return this;
         }
 
         public Builder traceId(String v) {
-            this.traceId = emptyToNull(v);
+            this.traceId = Strings.emptyToNull(v);
             return this;
         }
 
@@ -161,10 +162,6 @@ public final class LogQuery {
                 throw new IllegalArgumentException("时间窗起止颠倒");
             }
             return new LogQuery(this);
-        }
-
-        private static String emptyToNull(String v) {
-            return v == null || v.isEmpty() ? null : v;
         }
     }
 }
