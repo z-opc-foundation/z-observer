@@ -1,6 +1,7 @@
 package com.zifang.z.observer.admin.web;
 
 import com.zifang.util.core.lang.NumberUtil;
+import com.zifang.util.core.lang.StringUtil;
 import com.zifang.util.json.JsonUtil;
 
 import java.io.IOException;
@@ -40,7 +41,7 @@ public final class DashboardStore {
             throw new IllegalArgumentException("看板内容必填");
         }
         Object titleObj = payload.get("title");
-        String title = titleObj == null ? "" : String.valueOf(titleObj).trim();
+        String title = StringUtil.trimToEmpty(StringUtil.toString(titleObj));
         if (title.isEmpty()) {
             throw new IllegalArgumentException("看板 title 必填");
         }
