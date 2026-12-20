@@ -2,6 +2,7 @@ package com.zifang.z.observer.starter.log;
 
 import com.zifang.z.observer.core.model.LogEvent;
 import com.zifang.z.observer.core.model.ThrowableInfo;
+import com.zifang.z.observer.core.trace.Span;
 import com.zifang.z.observer.core.transport.EventCollector;
 import org.apache.logging.log4j.core.Filter;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
@@ -64,12 +65,31 @@ public class ObserverLogAppender extends AbstractAppender {
                 .message(event.getMessage() == null ? null : event.getMessage().getFormattedMessage());
 
         ReadOnlyStringMap context = event.getContextData();
+        String traceId = null;
+        String spanId = null;
         if (context != null && !context.isEmpty()) {
             Map<String, String> fields = new LinkedHashMap<String, String>();
             for (String key : context.toMap().keySet()) {
                 fields.put(key, context.getValue(key));
             }
             builder.fields(fields);
+            traceId = fields.get("traceId");
+            spanId = fields.get("spanId");
+        }
+        if (traceId == null) {
+            Span current = com.zifang.z.observer.core.trace.TraceContext.current();
+            if (current != null) {
+                traceId = current.traceId();
+                if (spanId == null) {
+                    spanId = current.spanId();
+                }
+            }
+        }
+        if (traceId != null) {
+            builder.traceId(traceId);
+        }
+        if (spanId != null) {
+            builder.spanId(spanId);
         }
         Throwable thrown = event.getThrown();
         if (thrown != null) {

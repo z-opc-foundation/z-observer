@@ -19,6 +19,11 @@
             <groupId>io.github.yuku123</groupId>
             <artifactId>z-util-parser-json</artifactId>
         </dependency>
+        <!-- 链路上下文/TraceIds/GrayContext：W3C traceparent 解析与 MDC 绑定 -->
+        <dependency>
+            <groupId>io.github.yuku123</groupId>
+            <artifactId>z-util-core</artifactId>
+        </dependency>
         <!-- JvmHostMetrics 采集 JVM/主机指标往 MetricRegistry 灌 gauge，
              采集逻辑全部复用 z-util-monitor 的 JvmMonitor / OsMonitor。 -->
         <dependency>
@@ -29,6 +34,12 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- 测试期给 slf4j MDC 一个真实绑定（否则 NOPMDCAdapter 下 MDC 写入/读取恒为 null） -->
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-slf4j2-impl</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

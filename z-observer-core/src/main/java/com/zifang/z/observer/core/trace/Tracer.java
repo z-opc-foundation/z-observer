@@ -53,6 +53,32 @@ public final class Tracer {
     }
 
     /**
+     * 入站 span：沿用上游 traceId 与远端父 spanId，spanId 由调用方给定（与 MDC/日志对齐）。
+     * 这是 W3C traceparent 续接后的服务端 span，成为链路树在服务端的根。
+     */
+    public Span startInbound(String traceId, String parentSpanId, String spanId,
+                             String name, SpanData.SpanKind kind) {
+        String tid = traceId == null || traceId.isEmpty() ? newId(TRACE_ID_BYTES) : traceId;
+        String sid = spanId == null || spanId.isEmpty() ? newId(SPAN_ID_BYTES) : spanId;
+        String pid = isZero(parentSpanId) ? null : parentSpanId;
+        Span span = new Span(tid, sid, pid, name, System.currentTimeMillis(), kind, null);
+        TraceContext.set(span);
+        return span;
+    }
+
+    private static boolean isZero(String s) {
+        if (s == null || s.isEmpty()) {
+            return true;
+        }
+        for (int i = 0; i < s.length(); i++) {
+            if (s.charAt(i) != '0') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * 开一个根 span 并设为当前上下文。这是业务埋点最常用的入口。
      * 当前已有 span 时不自动接上父 —— 隐式继承会让"这里到底属于哪条链路"变得不可见。
      */

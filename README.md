@@ -39,7 +39,7 @@ z-env 编排的那套第三方监控栈是**被部署的第三方**，不是组�
 | 模块 | 职责 |
 |---|---|
 | `z-observer-core` | 协议契约 + 模型 + 指标类型。零 Spring 依赖，业务侧与收端共用同一份 span/log 结构。 |
-| `z-observer-starter` | 进程内 SDK：指标埋点与暴露、log4j2 Appender、显式 Trace API。业务进程引入这一个包。 |
+| `z-observer-starter` | 进程内 SDK：指标埋点与暴露、log4j2 Appender（日志自动补 traceId/spanId）、显式 Trace API、入站 `traceparent`/`X-Gray-Tag` 传播过滤器。业务进程引入这一个包。 |
 | `z-observer-admin` | 收端：Netty 收日志/span、落存储、指标查询适配、规则引擎、告警出口、REST、看板。 |
 | `_frontend/` | 看板（component 页面层 + suit 运行壳）。M2 收口进 z-opc 运维中心子区。 |
 
@@ -96,6 +96,21 @@ try {
 > 这条组织通用的存活口径（暴露面钉死 `health,info`，`show-details: never` ⇒
 > 免鉴权响应体只有 `{"status":"UP"}`）。它挂在 `/actuator/health`，
 > 与 SDK 的 `/actuator/prometheus` 不是同一条路径，两边不冲突。
+
+## 链路贯通（traceparent 三处缝）
+
+W3C `traceparent` 与 `X-Gray-Tag` 的传播收口在 `z-observer-core` 的 `TracePropagation`：
+
+- **入站**：`TracePropagationFilter`（starter 自动装配，`z.observer.trace.enabled` 默认 `true`，
+  仅 servlet 应用）解析 `traceparent`/`X-Gray-Tag`，续接上游 traceId、生成本段 spanId，
+  绑定到 z-util 的 `TraceContextHolder` 与 `GrayContext`（同时写 MDC `traceId`/`spanId`/`grayTag`），
+  有 `Tracer` 时经 `Tracer.startInbound(...)` 产出 SERVER span 并上报（异常记 `ERROR`）；
+  请求结束在 `finally` 恢复线程上下文。
+- **日志**：`ObserverLogAppender.convert(...)` 从 MDC 取 `traceId`/`spanId` 填入日志事件，
+  无 MDC 时回退到当前 observer `Span`，日志与链路可直接关联。
+- **出站**：`TracePropagation.injectHeaders(...)` 按当前上下文写出 `traceparent` 与灰度标签；
+  线程池跨线程传播走 `TraceContext.wrap(...)` / `TraceContext.propagating(...)`，同步携带 observer span、
+  z-util trace 与灰度标签。
 
 ## 日志与链路
 
@@ -399,8 +414,9 @@ z.observer:
 
 ## 当前阶段
 
-M1（指标 + 告警最小闭环）已闭环。M2（日志前端收口进 z-opc）/ M3（traceparent
-透传三处缝）按需求卡 [007](https://github.com/z-opc-foundation/z-opc-foundation-lead/blob/main/002_项目需求/001_特性需求/007_z-observer_可观测性域/README.md)
+M1（指标 + 告警最小闭环）已闭环。M3（traceparent 透传三处缝）已落代码：
+z-util 的 `TraceIds`/`TraceContextHolder`/`GrayContext`、z-gw 的入站过滤与出站注入、
+本仓的入站过滤器 + 日志补 traceId + 线程池传播。M2（日志前端收口进 z-opc）按需求卡 [007](https://github.com/z-opc-foundation/z-opc-foundation-lead/blob/main/002_项目需求/001_特性需求/007_z-observer_可观测性域/README.md)
 的分阶段路线推进。
 
 ---

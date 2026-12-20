@@ -55,18 +55,38 @@ public final class TraceContext {
         return prev;
     }
 
-    /** 包装 Runnable，把当前上下文带进目标线程，执行后恢复目标线程原有的上下文。 */
+    /** 包装 Runnable，把当前上下文（observer Span + z-util trace 上下文 + 灰度标签）带进目标线程，执行后恢复目标线程原有上下文。 */
     public static Runnable wrap(final Runnable task) {
         final Span captured = CURRENT.get();
+        final com.zifang.util.core.trace.TraceContext capturedTrace = com.zifang.util.core.trace.TraceContextHolder.current();
+        final String capturedGray = com.zifang.util.core.gray.GrayContext.current();
         return new Runnable() {
             @Override
             public void run() {
                 Span prev = CURRENT.get();
+                com.zifang.util.core.trace.TraceContext prevTrace = com.zifang.util.core.trace.TraceContextHolder.current();
+                String prevGray = com.zifang.util.core.gray.GrayContext.current();
                 set(captured);
+                if (capturedTrace != null) {
+                    com.zifang.util.core.trace.TraceContextHolder.startWith(capturedTrace);
+                } else {
+                    com.zifang.util.core.trace.TraceContextHolder.stop();
+                }
+                com.zifang.util.core.gray.GrayContext.set(capturedGray);
                 try {
                     task.run();
                 } finally {
                     set(prev);
+                    if (prevTrace != null) {
+                        com.zifang.util.core.trace.TraceContextHolder.startWith(prevTrace);
+                    } else {
+                        com.zifang.util.core.trace.TraceContextHolder.stop();
+                    }
+                    if (prevGray != null && !prevGray.isEmpty()) {
+                        com.zifang.util.core.gray.GrayContext.set(prevGray);
+                    } else {
+                        com.zifang.util.core.gray.GrayContext.clear();
+                    }
                 }
             }
         };
@@ -74,15 +94,35 @@ public final class TraceContext {
 
     public static <T> Callable<T> wrap(final Callable<T> task) {
         final Span captured = CURRENT.get();
+        final com.zifang.util.core.trace.TraceContext capturedTrace = com.zifang.util.core.trace.TraceContextHolder.current();
+        final String capturedGray = com.zifang.util.core.gray.GrayContext.current();
         return new Callable<T>() {
             @Override
             public T call() throws Exception {
                 Span prev = CURRENT.get();
+                com.zifang.util.core.trace.TraceContext prevTrace = com.zifang.util.core.trace.TraceContextHolder.current();
+                String prevGray = com.zifang.util.core.gray.GrayContext.current();
                 set(captured);
+                if (capturedTrace != null) {
+                    com.zifang.util.core.trace.TraceContextHolder.startWith(capturedTrace);
+                } else {
+                    com.zifang.util.core.trace.TraceContextHolder.stop();
+                }
+                com.zifang.util.core.gray.GrayContext.set(capturedGray);
                 try {
                     return task.call();
                 } finally {
                     set(prev);
+                    if (prevTrace != null) {
+                        com.zifang.util.core.trace.TraceContextHolder.startWith(prevTrace);
+                    } else {
+                        com.zifang.util.core.trace.TraceContextHolder.stop();
+                    }
+                    if (prevGray != null && !prevGray.isEmpty()) {
+                        com.zifang.util.core.gray.GrayContext.set(prevGray);
+                    } else {
+                        com.zifang.util.core.gray.GrayContext.clear();
+                    }
                 }
             }
         };

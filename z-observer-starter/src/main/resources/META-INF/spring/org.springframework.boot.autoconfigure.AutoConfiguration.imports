@@ -1,2 +1,3 @@
 com.zifang.z.observer.starter.metrics.ObserverMetricsAutoConfiguration
 com.zifang.z.observer.starter.transport.ObserverTransportAutoConfiguration
+com.zifang.z.observer.starter.trace.ObserverTraceAutoConfiguration
