@@ -433,7 +433,6 @@ z-util 的 `TraceIds`/`TraceContextHolder`/`GrayContext`、z-gw 的入站过滤�
 ---
 
 <!-- z-opc-foundation-sibling-registry:v1 -->
-<!-- z-opc-foundation-sibling-registry:v1 -->
 ## 🔗 兄弟仓全景（z-opc-foundation 组织）
 
 本仓隶属于 [z-opc-foundation](https://github.com/orgs/z-opc-foundation/repositories) 组织——一人公司基座的全部自研件（现存 93 仓，含私有仓；口径 2026-12-30 实读 lead 兄弟仓清单）。
