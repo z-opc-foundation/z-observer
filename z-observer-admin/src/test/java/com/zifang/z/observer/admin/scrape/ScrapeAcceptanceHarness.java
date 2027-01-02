@@ -160,10 +160,10 @@ class ScrapeAcceptanceHarness {
                 result.rounds++;
                 result.okScrapes += r.okCount();
                 result.failedScrapes += r.failCount();
-                for (Map.Entry<String, List<com.zifang.z.observer.core.metric.PrometheusTextParser.ParsedSample>> e
+                for (Map.Entry<String, List<com.zifang.util.monitor.exporter.prometheus.PrometheusSample>> e
                         : r.parsedSamples().entrySet()) {
                     result.parsedSamples += e.getValue().size();
-                    for (com.zifang.z.observer.core.metric.PrometheusTextParser.ParsedSample s
+                    for (com.zifang.util.monitor.exporter.prometheus.PrometheusSample s
                             : e.getValue()) {
                         samplesOut.write("{\"round\":" + round + ",\"target\":\"" + e.getKey()
                                 + "\",\"ts\":" + now + ",\"sample\":\"" + s.seriesKey()

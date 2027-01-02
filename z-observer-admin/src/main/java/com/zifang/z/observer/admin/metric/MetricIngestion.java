@@ -2,7 +2,8 @@ package com.zifang.z.observer.admin.metric;
 
 import com.zifang.z.observer.admin.scrape.ScrapeLoop;
 import com.zifang.z.observer.admin.scrape.ScrapeTarget;
-import com.zifang.z.observer.core.metric.PrometheusTextParser;
+import com.zifang.util.monitor.exporter.prometheus.PrometheusSample;
+import com.zifang.util.monitor.exporter.prometheus.PrometheusTextParser;
 import com.zifang.z.tsdb.WritePoint;
 
 import java.util.ArrayList;
@@ -30,7 +31,7 @@ public final class MetricIngestion {
             return 0;
         }
         List<WritePoint> points = new ArrayList<WritePoint>();
-        Map<String, List<PrometheusTextParser.ParsedSample>> parsed = round.parsedSamples();
+        Map<String, List<PrometheusSample>> parsed = round.parsedSamples();
         if (liveTargets != null) {
             for (ScrapeTarget target : liveTargets) {
                 if (target == null) {
@@ -48,7 +49,7 @@ public final class MetricIngestion {
                 if (!ok) {
                     continue;
                 }
-                for (PrometheusTextParser.ParsedSample sample : parsed.get(id)) {
+                for (PrometheusSample sample : parsed.get(id)) {
                     if (sample == null || sample.name() == null || sample.name().trim().isEmpty()) {
                         continue;
                     }

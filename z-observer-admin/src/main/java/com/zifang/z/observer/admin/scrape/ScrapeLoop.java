@@ -1,6 +1,7 @@
 package com.zifang.z.observer.admin.scrape;
 
-import com.zifang.z.observer.core.metric.PrometheusTextParser;
+import com.zifang.util.monitor.exporter.prometheus.PrometheusSample;
+import com.zifang.util.monitor.exporter.prometheus.PrometheusTextParser;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -139,8 +140,8 @@ public final class ScrapeLoop {
         private final TargetRegistry registry;
         private final List<ScrapeTarget> newlyVanished;
         private final Map<String, String> ok = new LinkedHashMap<String, String>();
-        private final Map<String, List<PrometheusTextParser.ParsedSample>> parsed =
-                new LinkedHashMap<String, List<PrometheusTextParser.ParsedSample>>();
+        private final Map<String, List<PrometheusSample>> parsed =
+                new LinkedHashMap<String, List<PrometheusSample>>();
         private final List<String> errors = new ArrayList<String>();
         private final AtomicLong okCount = new AtomicLong();
         private final AtomicLong failCount = new AtomicLong();
@@ -169,7 +170,7 @@ public final class ScrapeLoop {
         }
 
         /** 解析出来的样本（target id → 样本列表）。解析失败的 target 不在这里面。 */
-        public Map<String, List<PrometheusTextParser.ParsedSample>> parsedSamples() {
+        public Map<String, List<PrometheusSample>> parsedSamples() {
             return parsed;
         }
 

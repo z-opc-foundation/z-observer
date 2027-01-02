@@ -1,6 +1,7 @@
 package com.zifang.z.observer.admin.scrape;
 
-import com.zifang.z.observer.core.metric.PrometheusTextParser;
+import com.zifang.util.monitor.exporter.prometheus.PrometheusSample;
+import com.zifang.util.monitor.exporter.prometheus.PrometheusTextParser;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -92,7 +93,7 @@ class ScrapeStatusRegistryTest {
         PrometheusTextParser.ParseResult parsed = new PrometheusTextParser().parse(reg.toExposition());
 
         assertThat(parsed.hasErrors()).isFalse();
-        List<PrometheusTextParser.ParsedSample> absent = parsed.samples().stream()
+        List<PrometheusSample> absent = parsed.samples().stream()
                 .filter(s -> "z_observer_scrape_target_absent".equals(s.name()))
                 .collect(java.util.stream.Collectors.toList());
         assertThat(absent).hasSize(2);

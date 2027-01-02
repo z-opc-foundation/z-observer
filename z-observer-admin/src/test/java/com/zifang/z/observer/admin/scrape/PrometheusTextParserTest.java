@@ -1,6 +1,7 @@
 package com.zifang.z.observer.admin.scrape;
 
-import com.zifang.z.observer.core.metric.PrometheusTextParser;
+import com.zifang.util.monitor.exporter.prometheus.PrometheusSample;
+import com.zifang.util.monitor.exporter.prometheus.PrometheusTextParser;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -30,7 +31,7 @@ class PrometheusTextParserTest {
 
         assertThat(r.hasErrors()).isFalse();
         assertThat(r.sampleCount()).isEqualTo(2);
-        PrometheusTextParser.ParsedSample first = r.samples().get(0);
+        PrometheusSample first = r.samples().get(0);
         assertThat(first.name()).isEqualTo("z_app_requests_total");
         assertThat(first.labels()).containsEntry("app", "z-gw").containsEntry("code", "200");
         assertThat(first.value()).isEqualTo(42d);
@@ -51,7 +52,7 @@ class PrometheusTextParserTest {
 
         assertThat(r.hasErrors()).isFalse();
         assertThat(r.sampleCount()).isEqualTo(4);
-        List<PrometheusTextParser.ParsedSample> samples = r.samples();
+        List<PrometheusSample> samples = r.samples();
         assertThat(samples.get(0).labels()).containsEntry("le", "0.1");
         assertThat(samples.get(1).labels()).containsEntry("le", "+Inf");
         assertThat(samples.get(3).value()).isEqualTo(5d);
